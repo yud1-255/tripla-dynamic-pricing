@@ -89,6 +89,59 @@ class Api::V1::PricingServiceTest < ActiveSupport::TestCase
     end
   end
 
+  test "API timeout returns friendly error" do
+    stub = -> (**_args) { raise Net::OpenTimeout, "execution expired" }
+
+    RateApiClient.stub(:get_rate, stub) do
+      service = Api::V1::PricingService.new(period: 'Summer', hotel: 'FloatingPointResort', room: 'SingletonRoom')
+      service.run
+
+      assert_not service.valid?
+      assert_includes service.errors, "Rate API request timed out"
+      assert_nil service.result
+    end
+  end
+
+  test "API connection refused returns friendly error" do
+    stub = -> (**_args) { raise Errno::ECONNREFUSED, "Connection refused" }
+
+    RateApiClient.stub(:get_rate, stub) do
+      service = Api::V1::PricingService.new(period: 'Summer', hotel: 'FloatingPointResort', room: 'SingletonRoom')
+      service.run
+
+      assert_not service.valid?
+      assert_includes service.errors, "Rate API is currently unreachable"
+      assert_nil service.result
+    end
+  end
+
+  test "malformed API response returns friendly error" do
+    mock_response = OpenStruct.new(success?: true, body: "not json")
+
+    RateApiClient.stub(:get_rate, mock_response) do
+      service = Api::V1::PricingService.new(period: 'Summer', hotel: 'FloatingPointResort', room: 'SingletonRoom')
+      service.run
+
+      assert_not service.valid?
+      assert_includes service.errors, "Received invalid response from Rate API"
+      assert_nil service.result
+    end
+  end
+
+  test "rate not found in valid API response returns error" do
+    empty_body = { 'rates' => [] }.to_json
+    mock_response = OpenStruct.new(success?: true, body: empty_body)
+
+    RateApiClient.stub(:get_rate, mock_response) do
+      service = Api::V1::PricingService.new(period: 'Summer', hotel: 'FloatingPointResort', room: 'SingletonRoom')
+      service.run
+
+      assert_not service.valid?
+      assert_includes service.errors, "Rate not available for the requested parameters"
+      assert_nil service.result
+    end
+  end
+
   test "feature flag disabled skips cache entirely" do
     Rails.cache = @memory_store
 

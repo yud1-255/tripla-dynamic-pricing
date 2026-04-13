@@ -43,20 +43,32 @@ module Api::V1
       if rate.success?
         parsed_rate = JSON.parse(rate.body)
         value = parsed_rate['rates'].detect { |r| r['period'] == @period && r['hotel'] == @hotel && r['room'] == @room }&.dig('rate')
-        
+
+        if value.nil?
+          Rails.logger.warn("pricing.rate_not_found key=#{cache_key}")
+          errors << "Rate not available for the requested parameters"
+          return
+        end
+
         if cache_enabled?
-          Rails.cache.write(cache_key, value, expires_in: CACHE_TTL) 
+          Rails.cache.write(cache_key, value, expires_in: CACHE_TTL)
           Rails.logger.info("pricing.cache_write key=#{cache_key} value=#{value}")
-        
-        
-          Rails.logger.info("pricing.cache_read value=#{Rails.cache.read(cache_key)}")
         end
 
         @result = value
       else
-        Rails.logger.warn("pricing.api_error key=#{cache_key} status=#{rate.code rescue 'unknown'}")
+        Rails.logger.warn("pricing.api_error key=#{cache_key} status=#{rate.code rescue 'unknown'} body=#{rate.body}")
         errors << rate.body['error']
       end
+    rescue Net::OpenTimeout, Net::ReadTimeout => e
+      Rails.logger.error("pricing.api_timeout key=#{cache_key} error=#{e.class}: #{e.message}")
+      errors << "Rate API request timed out"
+    rescue Errno::ECONNREFUSED, SocketError => e
+      Rails.logger.error("pricing.api_connection_error key=#{cache_key} error=#{e.class}: #{e.message}")
+      errors << "Rate API is currently unreachable"
+    rescue JSON::ParserError => e
+      Rails.logger.error("pricing.api_parse_error key=#{cache_key} error=#{e.message}")
+      errors << "Received invalid response from Rate API"
     end
 
     def cache_key

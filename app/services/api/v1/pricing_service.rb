@@ -10,6 +10,10 @@ module Api::V1
       Rails.logger.info("pricing.service initialized")
     end
 
+    def self.cache_enabled?
+      ENV['ENABLE_RATE_CACHE'] == 'true'
+    end
+
     def run
       if cache_enabled?
         cached = Rails.cache.read(cache_key)
@@ -60,7 +64,7 @@ module Api::V1
     end
 
     def cache_enabled?
-      ENV['ENABLE_RATE_CACHE'] == 'true'
+      self.class.cache_enabled?
     end
   end
 end

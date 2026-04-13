@@ -33,6 +33,9 @@ This submission implements caching for hotel rate obtained from (simulated) Trip
 - Straightforward, no additional library needed
 - Considering the self-contained, barebone nature, no immediate need to reach for more advanced tools
 
+**Error handling on Pricing Service**
+- For unsuccessful response returned from Rate API, existing error handling was not changed, consideration as to not break specs between `PricingService` and `PricingController`
+- For connection errors and timeout (previously unhandled), friendly error messages were added to bubble up to the calling controller
 
 ## On Observability
 

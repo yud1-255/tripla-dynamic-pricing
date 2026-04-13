@@ -1,13 +1,13 @@
 module Api::V1
   class PricingService < BaseService
-    CACHE_TTL = 5.minutes
+    CACHE_TTL = ENV.fetch('RATE_CACHE_TTL', 300).to_i.seconds
 
     def initialize(period:, hotel:, room:)
       @period = period
       @hotel = hotel
       @room = room
 
-      Rails.logger.info("pricing.service initialized")
+      Rails.logger.info("pricing.service_initialized cache_ttl=#{CACHE_TTL}s")
     end
 
     def self.cache_enabled?
